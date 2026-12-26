@@ -37943,7 +37943,7 @@ window.IBCallSplit=(()=>{
  function mount(host,id){
  if(!id)return;
  const box=document.createElement('div');box.className='f-group';box.style='margin-top:16px;border-top:1px solid var(--glass-line);padding-top:14px;overflow-wrap:anywhere';if(host.nextElementSibling?.hasAttribute('data-csplit'))host.nextElementSibling.remove();box.dataset.csplit='';host.after(box);
- box.innerHTML=`<b>仅语音电话 · 独立发声</b><p class="hint">模思 MOSS · api.moss.cn<br>只发送待朗读句子。语音条、视频和上方试听仍用原配置。独立线路失败只看字幕。刷新需补填 Key。</p>
+ box.innerHTML=`<b>仅语音电话 · 独立发声</b><p class="hint">模思 MOSS · 模思中转<br>只发送待朗读句子。语音条、视频和上方试听仍用原配置。独立线路失败只看字幕。刷新需补填 Key。</p>
  <label>通话模型<select style="width:100%"><option>moss-tts-1.5-flash</option><option>moss-tts-2.0-flash-preview</option></select></label>
  <label>音色 ID<input autocomplete="off" placeholder="MOSS voice_id"></label>
  <label>独立 Key · 刷新后重填<input type="password" autocomplete="new-password" placeholder="不使用聊天或语音条密钥"></label>
@@ -37963,7 +37963,7 @@ window.IBCallSplit=(()=>{
  function queue(buf){if(signal.aborted)throw Error();const src=ctx.createBufferSource();src.buffer=buf;src.connect(out);out.gain.value=Math.min(1,Math.max(.1,+vol||1));live.add(src);src.onended=()=>{live.delete(src);if(finished&&!live.size)resolve()};tail=Math.max(tail,ctx.currentTime+.035);src.start(tail);tail+=buf.duration}
  try{
  watch();const stream=c.mode==='pcm';const body={input:text,voice_id:c.voice,model:c.model,response_format:stream?'pcm':'wav',stream};if(stream)body.stream_format='audio';
- const r=await fetch('https://api.moss.cn/v1/audio/speech',{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await fetch('https://ib-lite-cale.onrender.com/moss/speech',{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!r.ok)return 'HTTP '+r.status;
  if(!stream){const ab=await r.arrayBuffer();if(ab.byteLength>12000000||String.fromCharCode(...new Uint8Array(ab,0,4))!=='RIFF')return '非 WAV 音频';queue(await ctx.decodeAudioData(ab))}
  else{

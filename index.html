@@ -37965,7 +37965,7 @@ window.IBCallSplit=(()=>{
  watch();const stream=c.mode==='pcm';const body={input:text,voice_id:c.voice,model:c.model,response_format:stream?'pcm':'wav',stream};if(stream)body.stream_format='audio';
  const r=await fetch('https://ib-lite-cale.onrender.com/moss/speech',{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!r.ok)return 'HTTP '+r.status;
- if(!stream){const ab=await r.arrayBuffer();if(ab.byteLength>12000000||String.fromCharCode(...new Uint8Array(ab,0,4))!=='RIFF')return '非 WAV 音频';queue(await ctx.decodeAudioData(ab))}
+ if(!stream){let ab=await r.arrayBuffer();if(ab.byteLength>12000000)return '音频过大';try{queue(await ctx.decodeAudioData(ab.slice(0)))}catch{let u='';try{u=JSON.parse(new TextDecoder().decode(ab)).url||''}catch{}if(!u)return '非 WAV 音频（'+(r.headers.get('content-type')||'未知类型')+'）';const r2=await fetch(u,{signal});if(!r2.ok)return '音频地址 HTTP '+r2.status;ab=await r2.arrayBuffer();queue(await ctx.decodeAudioData(ab))}}
  else{
  const h=r.headers,ct=h.get('content-type')||'';
  rate=Number(h.get('x-audio-sample-rate')||h.get('x-sample-rate')||ct.match(/(?:rate|sample_rate)=(\d+)/i)?.[1]);

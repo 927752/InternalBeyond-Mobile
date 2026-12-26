@@ -12957,7 +12957,7 @@ function _vrecCancelUI(c){
     guard(true);
     try{mic.setPointerCapture(e.pointerId)}catch(err){}
     if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)){guard(false);clearPress();toast(window.isSecureContext?'此环境不支持录音':'非 HTTPS 打开，浏览器禁用录音——部署 PWA 后可用');return}
-    try{_recStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+    try{_recStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
     catch(err){guard(false);clearPress();_recStream=null;toast((window.IBNative&&window.IBNative.available)?'未获得系统麦克风权限——工程需含录音运行时权限（v115+ 原生基线）重新打包，并在系统设置允许 IB 使用麦克风':(window.isSecureContext?'未获得麦克风权限':'非 HTTPS 打开（file:/content:），浏览器不授麦克风——部署 PWA 后重试'));return}/* v104-m：file:/content: 等非安全上下文下 Chrome 本就禁用 getUserMedia，原提示误导排查 */
     /* 只有明确松手或页面退后台才中止；单纯的 pointercancel 不算 */
     if(_recAborted||document.visibilityState==='hidden'){stopRecTracks();guard(false);clearPress();return}

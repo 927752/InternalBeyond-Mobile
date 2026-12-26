@@ -36329,6 +36329,7 @@ async function openCall(opts){
   ring=[];ringSamples=0;utterStart=-1;
   vad={cal:false,calN:0,noise:0.006,voiced:false,voMs:0,siMs:0};bargeMs=0;
   q=[];speaking=false;curSrc=null;curRaw='';cur=0;dropStream=false;turnBusy=false;lastSaid='';lastTurnT=0;_vbCol=null;_vbPendV9=[];_vbT0V9=Date.now();/* 本轮：语音条收集器随开打清空，记下通话起点 */
+  splitDead=false;
   cloudDead=false;sysDead=false;muted=false;turns=0;t0=Date.now();
   hbLastUser=t0;hbLastAi=0;hbCount=0;hbBusy=false;hbGen++;avLvl=0;/* v174：①③复位 */
   isOpen=true;
@@ -36589,10 +36590,26 @@ async function drain(){
   if(turnBusy)setState('think','对方在想…');
   else{setState('listen',muted?'已关闭麦克风':'正在听…');setCap('','')}
 }
+let splitDead=false;
 async function speakOne(s,lg,tn,sg){
   const g=speakGen;
   const cs=_callEffMerge(await loadCALL(),cfg?cfg.id:'');/* 手机端：#2 按当前对话 API 取有效声音 */
   if(g!==speakGen||!isOpen)return;
+  if(!vidOn&&cfg&&cfg.id&&!cfg._group&&cs.tts!=='off'){
+    let c;try{c=window.IBCallSplit.read(cfg.id)}catch{c={}}
+    if(c||splitDead){
+      if(!splitDead){
+        let reason='请重填电话 Key';
+        if(c.key){const ac=new AbortController();ttsAc=ac;
+          try{const txt=(window._ibReactStripM?window._ibReactStripM(s):s).trim();if(!txt)return;
+          reason=await window.IBCallSplit.play(c,txt,ctx,outGain,ac,cs.vol)}catch{reason='播放异常'}finally{if(ttsAc===ac)ttsAc=null}
+          if(!reason||g!==speakGen||!isOpen)return;
+        }
+        splitDead=true;toast('独立电话：'+reason+'，本次仅字幕');
+      }
+      cs.tts='off';
+    }
+  }
   if(vidOn&&_callS&&_callS.vidTts==='mute')cs.tts='off';
   const mode=(cs.tts==='cloud'&&!cloudDead)?'cloud':(cs.tts==='off'?'off':'sys');
   if(mode==='off'){await new Promise(function(r){setTimeout(r,Math.min(2600,420+s.length*130))});return}
@@ -37919,10 +37936,54 @@ function _ibcsOpenDetail(c){/* 手机端：#1 每 AI 独立配置详情页（返
   _ibcsDetRec(c.id);/* 手机端：② */
   try{ov.querySelector('.ov2-body').scrollTop=0}catch(e){}
 }
+/* CallSplit 0.2A — MOSS CN */
+window.IBCallSplit=(()=>{
+ const slot=id=>'ib-call-split-01:'+id,keys=new Map();
+ function get(id){const s=localStorage.getItem(slot(id));if(s===null)return null;const c=JSON.parse(s);if(!c?.voice||!c.model)throw Error();return c}
+ function mount(host,id){
+ if(!id)return;
+ const box=document.createElement('div');box.className='f-group';box.style='margin-top:16px;border-top:1px solid var(--glass-line);padding-top:14px;overflow-wrap:anywhere';if(host.nextElementSibling?.hasAttribute('data-csplit'))host.nextElementSibling.remove();box.dataset.csplit='';host.after(box);
+ box.innerHTML=`<b>仅语音电话 · 独立发声</b><p class="hint">模思 MOSS · api.moss.cn<br>只发送待朗读句子。语音条、视频和上方试听仍用原配置。独立线路失败只看字幕。刷新需补填 Key。</p>
+ <label>通话模型<select style="width:100%"><option>moss-tts-1.5-flash</option><option>moss-tts-2.0-flash-preview</option></select></label>
+ <label>音色 ID<input autocomplete="off" placeholder="MOSS voice_id"></label>
+ <label>独立 Key · 刷新后重填<input type="password" autocomplete="new-password" placeholder="不使用聊天或语音条密钥"></label>
+ <label>播放方式<select style="width:100%"><option value="wav">按句播放 · WAV</option><option value="pcm" selected>方案 A · 流式 PCM（试验）</option></select></label>
+ <p class="hint">启用后可能计费。PCM 需可读的采样率、单声道及 16 位小端格式头。不支持时请手动改 WAV。</p><button type="button" class="btn primary wide">保存并启用独立电话</button><button type="button" class="btn wide">关闭独立电话 · 恢复原配置</button><p role="status" class="hint"></p>`;
+ const [model,voice,key,mode]=box.querySelectorAll('select,input'),[save,off]=box.querySelectorAll('button'),note=box.lastElementChild;
+ function refresh(){try{const c=get(id);if(c){model.value=c.model;voice.value=c.voice;mode.value=c.mode}note.textContent=c?(keys.has(id)?'已启用 · 仅语音电话':'独立电话已启用，需补填 Key，否则只有字幕'):'未启用 · 沿用原设置'}catch{note.textContent='本地配置不可读'}}refresh();
+ save.onclick=()=>{const k=key.value.trim()||keys.get(id);if(!k||!voice.value.trim()||!model.value){note.textContent='请补齐音色、模型和独立 Key';return}try{localStorage.setItem(slot(id),JSON.stringify({model:model.value,voice:voice.value.trim(),mode:mode.value}));keys.set(id,k);key.value='';refresh()}catch{note.textContent='保存失败，请勿拨号'}};
+ off.onclick=()=>{if(!confirm('恢复原线路？之后语音电话可能使用语音条额度。'))return;try{localStorage.removeItem(slot(id));keys.delete(id);key.value=voice.value='';refresh()}catch{note.textContent='关闭失败'}};
+ }
+ async function play(c,text,ctx,out,ac,vol){
+ const signal=ac.signal,live=new Set();let timer,resolve,rate=0,tail=0,odd=-1,total=0;
+ const done=new Promise(r=>resolve=r);let finished=false;
+ function stop(){for(const n of live)try{n.stop()}catch{}live.clear();resolve()}
+ signal.addEventListener('abort',stop,{once:true});
+ function watch(ms=22000){clearTimeout(timer);timer=setTimeout(()=>ac.abort(),ms)}
+ function queue(buf){if(signal.aborted)throw Error();const src=ctx.createBufferSource();src.buffer=buf;src.connect(out);out.gain.value=Math.min(1,Math.max(.1,+vol||1));live.add(src);src.onended=()=>{live.delete(src);if(finished&&!live.size)resolve()};tail=Math.max(tail,ctx.currentTime+.035);src.start(tail);tail+=buf.duration}
+ try{
+ watch();const stream=c.mode==='pcm';const body={input:text,voice_id:c.voice,model:c.model,response_format:stream?'pcm':'wav',stream};if(stream)body.stream_format='audio';
+ const r=await fetch('https://api.moss.cn/v1/audio/speech',{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)return 'HTTP '+r.status;
+ if(!stream){const ab=await r.arrayBuffer();if(ab.byteLength>12000000||String.fromCharCode(...new Uint8Array(ab,0,4))!=='RIFF')return '非 WAV 音频';queue(await ctx.decodeAudioData(ab))}
+ else{
+ const h=r.headers,ct=h.get('content-type')||'';
+ rate=Number(h.get('x-audio-sample-rate')||h.get('x-sample-rate')||ct.match(/(?:rate|sample_rate)=(\d+)/i)?.[1]);
+ const channels=+(h.get('x-audio-channels')||h.get('x-channels')||ct.match(/channels=(\d+)/i)?.[1]);
+ if(!(rate>=8000&&rate<=96000&&channels===1&&/s16le|pcm16le/i.test([ct,h.get('x-audio-format'),h.get('x-audio-encoding')].join(' '))))return 'PCM 格式头不全，请改 WAV';
+ const rd=r.body.getReader();for(;;){const {value:a,done:end}=await rd.read();if(end)break;watch();if(!a.length)continue;total+=a.length;if(total>12000000)throw Error();const count=(a.length+(odd>=0?1:0))>>1;if(!count){odd=a[0];continue}const buf=ctx.createBuffer(1,count,rate),x=buf.getChannelData(0);let p=0;for(let j=0;j<count;j++){const low=odd>=0?odd:a[p++];odd=-1;x[j]=((low|(a[p++]<<8))<<16>>16)/32768}if(p<a.length)odd=a[p];queue(buf)}if(odd>=0||!total)throw Error();
+ }
+ finished=true;watch(Math.max(0,tail-ctx.currentTime)*1000+3500);if(live.size)await done;if(signal.aborted)throw Error();return '';
+ }catch{return signal.aborted?'超时或中断':'网络、跨域或音频异常'}finally{clearTimeout(timer);signal.removeEventListener('abort',stop);stop();ac.abort()}
+ }
+ return {mount,read(id){const c=get(id);return c&&{...c,key:keys.get(id)}},play};
+})();
+
 function _ibcsDetVoice(fid){
   const ov=$('ib-callset');if(!ov)return;
   const seg=ov.querySelector('#ibcs-d-seg'),hostV=ov.querySelector('#ibcs-d-voice');if(!seg||!hostV)return;
   const p0=(_callS.perApi&&_callS.perApi[fid])||null;const on=!!(p0&&p0.use);
+  window.IBCallSplit.mount(hostV,fid);
   Array.prototype.forEach.call(seg.querySelectorAll('button'),function(b){
     b.classList.toggle('on',(b.dataset.u==='1')===on);
     b.onclick=async function(){await _ibcsSetUse(fid,b.dataset.u==='1');_ibcsDetVoice(fid)};

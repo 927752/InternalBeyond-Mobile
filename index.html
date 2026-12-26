@@ -37948,11 +37948,12 @@ window.IBCallSplit=(()=>{
  <label>音色 ID<input autocomplete="off" placeholder="MOSS voice_id"></label>
  <label>独立 Key · 刷新后重填<input type="password" autocomplete="new-password" placeholder="不使用聊天或语音条密钥"></label>
  <label>朗读语言<select style="width:100%"><option value="">自动判断</option><option value="English">English · 英语</option><option value="Chinese">中文</option></select></label>
+ <label>语速<select style="width:100%"><option value="0.8">0.8 倍 · 慢</option><option value="0.85">0.85 倍 · 稍慢</option><option value="0.9">0.9 倍</option><option value="1" selected>1 倍 · 正常</option><option value="1.1">1.1 倍 · 稍快</option></select></label>
  <label>播放方式<select style="width:100%"><option value="wav">按句播放 · WAV</option><option value="pcm" selected>方案 A · 流式 PCM（试验）</option></select></label>
  <p class="hint">启用后可能计费。PCM 需可读的采样率、单声道及 16 位小端格式头。不支持时请手动改 WAV。</p><button type="button" class="btn primary wide">保存并启用独立电话</button><button type="button" class="btn wide">关闭独立电话 · 恢复原配置</button><p role="status" class="hint"></p>`;
- const [model,voice,key,lang,mode]=box.querySelectorAll('select,input'),[save,off]=box.querySelectorAll('button'),note=box.lastElementChild;
- function refresh(){try{const c=get(id);if(c){model.value=c.model;voice.value=c.voice;mode.value=c.mode;lang.value=c.lang||""}note.textContent=c?(keys.has(id)?'已启用 · 仅语音电话':'独立电话已启用，需补填 Key，否则只有字幕'):'未启用 · 沿用原设置'}catch{note.textContent='本地配置不可读'}}refresh();
- save.onclick=()=>{const k=key.value.trim()||keys.get(id);if(!k||!voice.value.trim()||!model.value){note.textContent='请补齐音色、模型和独立 Key';return}try{localStorage.setItem(slot(id),JSON.stringify({model:model.value,voice:voice.value.trim(),mode:mode.value,lang:lang.value}));keys.set(id,k);key.value='';refresh()}catch{note.textContent='保存失败，请勿拨号'}};
+ const [model,voice,key,lang,speed,mode]=box.querySelectorAll('select,input'),[save,off]=box.querySelectorAll('button'),note=box.lastElementChild;
+ function refresh(){try{const c=get(id);if(c){model.value=c.model;voice.value=c.voice;mode.value=c.mode;lang.value=c.lang||"";speed.value=c.speed||"1"}note.textContent=c?(keys.has(id)?'已启用 · 仅语音电话':'独立电话已启用，需补填 Key，否则只有字幕'):'未启用 · 沿用原设置'}catch{note.textContent='本地配置不可读'}}refresh();
+ save.onclick=()=>{const k=key.value.trim()||keys.get(id);if(!k||!voice.value.trim()||!model.value){note.textContent='请补齐音色、模型和独立 Key';return}try{localStorage.setItem(slot(id),JSON.stringify({model:model.value,voice:voice.value.trim(),mode:mode.value,lang:lang.value,speed:speed.value}));keys.set(id,k);key.value='';refresh()}catch{note.textContent='保存失败，请勿拨号'}};
  off.onclick=()=>{if(!confirm('恢复原线路？之后语音电话可能使用语音条额度。'))return;try{localStorage.removeItem(slot(id));keys.delete(id);key.value=voice.value='';refresh()}catch{note.textContent='关闭失败'}};
  }
  async function play(c,text,ctx,out,ac,vol){
@@ -37961,7 +37962,7 @@ window.IBCallSplit=(()=>{
  function stop(){for(const n of live)try{n.stop()}catch{}live.clear();resolve()}
  signal.addEventListener('abort',stop,{once:true});
  function watch(ms=22000){clearTimeout(timer);timer=setTimeout(()=>ac.abort(),ms)}
- function queue(buf){if(signal.aborted)throw Error();const src=ctx.createBufferSource();src.buffer=buf;src.connect(out);out.gain.value=Math.min(1,Math.max(.1,+vol||1));live.add(src);src.onended=()=>{live.delete(src);if(finished&&!live.size)resolve()};tail=Math.max(tail,ctx.currentTime+.035);src.start(tail);tail+=buf.duration}
+ function queue(buf){if(signal.aborted)throw Error();const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=Math.min(1.5,Math.max(.5,+c.speed||1));src.connect(out);out.gain.value=Math.min(1,Math.max(.1,+vol||1));live.add(src);src.onended=()=>{live.delete(src);if(finished&&!live.size)resolve()};tail=Math.max(tail,ctx.currentTime+.035);src.start(tail);tail+=buf.duration/src.playbackRate.value}
  try{
  watch();const stream=c.mode==='pcm';const body={input:text,voice_id:c.voice,model:c.model,response_format:stream?'pcm':'wav',stream};if(stream)body.stream_format='audio';if(c.lang)body.language=c.lang;
  const r=await fetch('https://ib-lite-cale.onrender.com/moss/speech',{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});

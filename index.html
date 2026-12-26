@@ -36602,7 +36602,7 @@ async function speakOne(s,lg,tn,sg){
         let reason='请重填电话 Key';
         if(c.key){const ac=new AbortController();ttsAc=ac;
           try{const txt=(window._ibReactStripM?window._ibReactStripM(s):s).trim();if(!txt)return;
-          reason=await window.IBCallSplit.play(c,txt,ctx,outGain,ac,cs.vol)}catch{reason='播放异常'}finally{if(ttsAc===ac)ttsAc=null}
+          reason=await window.IBCallSplit.play(c,txt,ctx,outGain,ac,cs.vol,cs.rate)}catch{reason='播放异常'}finally{if(ttsAc===ac)ttsAc=null}
           if(!reason||g!==speakGen||!isOpen)return;
         }
         splitDead=true;toast('独立电话：'+reason+'，本次仅字幕');
@@ -37956,13 +37956,13 @@ window.IBCallSplit=(()=>{
  save.onclick=()=>{const k=key.value.trim()||keys.get(id);if(!k||!voice.value.trim()||!model.value){note.textContent='请补齐音色、模型和独立 Key';return}try{localStorage.setItem(slot(id),JSON.stringify({model:model.value,voice:voice.value.trim(),mode:mode.value,lang:lang.value,speed:speed.value}));keys.set(id,k);key.value='';refresh()}catch{note.textContent='保存失败，请勿拨号'}};
  off.onclick=()=>{if(!confirm('恢复原线路？之后语音电话可能使用语音条额度。'))return;try{localStorage.removeItem(slot(id));keys.delete(id);key.value=voice.value='';refresh()}catch{note.textContent='关闭失败'}};
  }
- async function play(c,text,ctx,out,ac,vol){
+ async function play(c,text,ctx,out,ac,vol,speed){
  const signal=ac.signal,live=new Set();let timer,resolve,rate=0,tail=0,odd=-1,total=0;
  const done=new Promise(r=>resolve=r);let finished=false;
  function stop(){for(const n of live)try{n.stop()}catch{}live.clear();resolve()}
  signal.addEventListener('abort',stop,{once:true});
  function watch(ms=22000){clearTimeout(timer);timer=setTimeout(()=>ac.abort(),ms)}
- function queue(buf){if(signal.aborted)throw Error();const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=Math.min(1.5,Math.max(.5,+c.speed||1));src.connect(out);out.gain.value=Math.min(1,Math.max(.1,+vol||1));live.add(src);src.onended=()=>{live.delete(src);if(finished&&!live.size)resolve()};tail=Math.max(tail,ctx.currentTime+.035);src.start(tail);tail+=buf.duration/src.playbackRate.value}
+ function queue(buf){if(signal.aborted)throw Error();const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=Math.min(1.5,Math.max(.5,+speed||+c.speed||1));try{src.detune.value=-1200*Math.log2(src.playbackRate.value)}catch{}src.connect(out);out.gain.value=Math.min(1,Math.max(.1,+vol||1));live.add(src);src.onended=()=>{live.delete(src);if(finished&&!live.size)resolve()};tail=Math.max(tail,ctx.currentTime+.035);src.start(tail);tail+=buf.duration/src.playbackRate.value}
  try{
  watch();const stream=c.mode==='pcm';const body={input:text,voice_id:c.voice,model:c.model,response_format:stream?'pcm':'wav',stream};if(stream)body.stream_format='audio';if(c.lang)body.language=c.lang;
  const r=await fetch('https://ib-lite-cale.onrender.com/moss/speech',{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});

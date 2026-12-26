@@ -7556,8 +7556,8 @@ function dbGetRange(s,lo,hi){return new Promise((res,rej)=>{const r=db.transacti
 function dbGetByIndex(s,idx,val){return new Promise((res,rej)=>{const r=db.transaction(s).objectStore(s).index(idx).getAll(IDBKeyRange.only(val));r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error)})}
 function dbPut(s,v){if(s==='chatMessages'&&v&&v._altView)return Promise.resolve();if(s==='memories')_memAllC=null;if(s==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：曲库写过，_pwLoad 下次重读 */return new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');tx.objectStore(s).put(v);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
 function dbPutAll(s,arr){if(s==='memories')_memAllC=null;if(s==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：曲库写过，_pwLoad 下次重读 */return new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');const st=tx.objectStore(s);arr.forEach(v=>{try{st.put(v)}catch(e){}});tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
-function dbDelete(s,k){if(s==='memories')_memAllC=null;if(s==='chatMessages'){try{var q9=window._gwFeedQ;if(q9&&q9.length)window._gwFeedQ=q9.filter(function(x){return !x||x.mid!==k})}catch(e){}}/* 手机端 v758：删消息 / 重新生成时，那条消息的回执跟着清掉 */if(s==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：曲库写过，_pwLoad 下次重读 */return new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');tx.objectStore(s).delete(k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
-function dbDeleteMany(s,keys){if(s==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：清空全部数据走这条 */return new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');const st=tx.objectStore(s);keys.forEach(k=>{try{st.delete(k)}catch(e){}});tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+function dbDelete(s,k){if(s==='memories')_memAllC=null;if(s==='chatMessages'){try{var q9=window._gwFeedQ;if(q9&&q9.length)window._gwFeedQ=q9.filter(function(x){return !x||x.mid!==k})}catch(e){}}/* 手机端 v758：删消息 / 重新生成时，那条消息的回执跟着清掉 */if(s==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：曲库写过，_pwLoad 下次重读 */return new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');tx.objectStore(s).delete(k);tx.oncomplete=()=>{res();try{IBVoiceKeep.clean(s,[k])}catch(e){}};tx.onerror=()=>rej(tx.error)})}
+function dbDeleteMany(s,keys){if(s==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：清空全部数据走这条 */return new Promise((res,rej)=>{const tx=db.transaction(s,'readwrite');const st=tx.objectStore(s);keys.forEach(k=>{try{st.delete(k)}catch(e){}});tx.oncomplete=()=>{res();try{IBVoiceKeep.clean(s,Array.from(keys))}catch(e){}};tx.onerror=()=>rej(tx.error)})}
 /* 好友最近一条主线消息（游标逆序，不整仓读取） */
 function dbLastByFriend(fid){return new Promise((res,rej)=>{
   const idx=db.transaction('chatMessages').objectStore('chatMessages').index('byFriend');
@@ -12340,7 +12340,7 @@ function buildMsgEl(m,prev,opt){/* v327-p：opt.noPress＝不挂长按菜单（�
   let _vmBelow=false;
   if(!isUser&&d._vbWrap){
     try{const _w=d._vbWrap,_cap=_w.querySelector('.ibvb'),_tx=_w.querySelector('.ibvb-tx');_vmStack=document.createElement('div');_vmStack.className='vm-stack ai';const _sec=parseInt(((_cap&&_cap.querySelector('.vb-d'))||{}).textContent,10)||3;const _vw=_vmWidth(_sec)+((_cap&&_cap.querySelector('.vb-t'))?34:0);/* 带原文键的胶囊多给 34px，否则短片子把声波挤成 0 */_vmStack.style.setProperty('--vmw',_vw+'px');
-      if(_cap){_vmBars(_cap.querySelector('.vb-w'),_vw);_vmStack.appendChild(_cap)}
+      if(_cap){_vmBars(_cap.querySelector('.vb-w'),_vw);_vmStack.appendChild(_cap);if(_cap._vkBar)_vmStack.appendChild(_cap._vkBar)}
       if(_tx){_tx.classList.add('vm-orig');_vmStack.appendChild(_tx)}_vmBelow=true}catch(e){_vmStack=null;_vmBelow=false}
   }
   if(_vmStack&&!_vmBelow){_col.appendChild(_vmStack);if(!(opt&&opt.noPress))pressable(_vmStack,()=>msgActions(m,d));
@@ -24042,7 +24042,7 @@ setInterval(async function(){
 },60000);/* v72-m 模块二：60s 心跳巡检 → v115-m 全应用触发改造 */
 
 /* ═══ v55-m t10/t13：聊天记录管理（全部/按对话/按日）与 Token 仪表盘 ═══ */
-function dbClear(st){if(st==='memories')_memAllC=null;if(st==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：曲库写过，_pwLoad 下次重读 */return new Promise((res,rej)=>{const tx=db.transaction(st,'readwrite');tx.objectStore(st).clear();tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+function dbClear(st){if(st==='memories')_memAllC=null;if(st==='music')window._ibMusicVer=(window._ibMusicVer|0)+1;/* 手机端 v757：曲库写过，_pwLoad 下次重读 */return new Promise((res,rej)=>{const tx=db.transaction(st,'readwrite');tx.objectStore(st).clear();tx.oncomplete=()=>{res();try{IBVoiceKeep.clean(st,null)}catch(e){}};tx.onerror=()=>rej(tx.error)})}
 function _cmLabel(fid,groups){
   if(String(fid).indexOf('group_')===0){const g=(groups||[]).find(x=>x.id===fid);return '群聊: '+(g?g.name:fid)}
   const c=[..._cfgs,..._archived].find(x=>x.id===fid);
@@ -37345,6 +37345,69 @@ return{open:openCall,end:endCall,test:testSpeak,active:function(){return isOpen}
 })();
 try{window._IBCALL=IBCALL}catch(e){}
 
+/* VoiceKeep 1.0.0 · IB Mobile · original add-on, no remote dependencies */
+var IBVoiceKeep=(function(){
+'use strict';
+const NAME='ib-voicekeep-v1', MAX=128*1024*1024, pending=new Map(), live=new Map();
+let dbp, epoch=0, ticket=0, menu=null, closePanel=()=>{}, sessionStop=()=>{};
+function db(){if(!dbp)dbp=new Promise((ok,no)=>{const req=indexedDB.open(NAME,1);req.onupgradeneeded=()=>{const st=req.result.createObjectStore('clips',{keyPath:'k'});st.createIndex('mid','mid')};req.onsuccess=()=>{let d=req.result;d.onversionchange=()=>{d.close();dbp=null};ok(d)};req.onerror=()=>no(req.error);req.onblocked=()=>no(Error('busy'))}).catch(e=>{dbp=null;throw e});return dbp}
+async function run(fn,mode='readonly'){const d=await db();return new Promise((ok,no)=>{let ret;const tx=d.transaction('clips',mode);tx.oncomplete=()=>ok(ret);tx.onabort=()=>no(Error('storage'));fn(tx.objectStore('clips'),v=>{ret=v},tx)})}
+const read=k=>run((s,done)=>{let q=s.get(k);q.onsuccess=()=>done(q.result)});
+async function put(row,e){return run((s,done,tx)=>{let total=0;let q=s.openCursor();q.onsuccess=()=>{let c=q.result;if(c){if(c.key!==row.k)total+=c.value.blob.size;c.continue();return}if(e!==epoch||total+row.blob.size>MAX){done(false);return}s.put(row);done(true)}},'readwrite')}
+function status(k,txt){document.querySelectorAll('.vk-status').forEach(el=>{if(el._key===k)el.textContent=txt})}
+async function remove(ids=null,key=null){epoch++;cancel();sessionStop();closePanel();let keys=ids&&new Set(ids.map(String));for(const [k,v]of live)if(key?k===key:!keys||keys.has(v.mid))live.delete(k);
+ await run(s=>{if(key)s.delete(key);else if(!keys)s.clear();else {let q=s.index('mid').openKeyCursor();q.onsuccess=()=>{let c=q.result;if(c){if(keys.has(c.key))s.delete(c.primaryKey);c.continue()}}}},'readwrite');document.querySelectorAll('.vk-status').forEach(n=>{if(key?n._key===key:!keys||keys.has(n._mid))n.textContent='未缓存'})}
+function clean(store,ids){if(store!=='chatMessages')return;remove(ids).catch(()=>tell('语音缓存未能同步删除，可在语音菜单清空'))}
+function tell(t){if(typeof toast==='function')toast(t);else console.info('VoiceKeep:',t)}
+function cancel(){ticket++}
+function stopAll(){cancel();sessionStop();closePanel()}
+function locked(){let l=document.getElementById('lockscr');return !!(l&&!l.hidden&&l.style.display!=='none'&&!l.classList.contains('lk-out'))}
+window.addEventListener('pagehide',stopAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll()});
+new MutationObserver(()=>{if(locked())stopAll()}).observe(document.documentElement,{childList:true,subtree:true});
+async function hash(m,text){if(!m.id||!m.friendId||!text)return null;
+ if(m.threadId){try{let thread=await dbGet('chatThreads',m.threadId);if(!thread||thread.incognito)return null}catch{return null}}
+ if(!globalThis.crypto?.subtle)return null;
+ const bytes=new TextEncoder().encode(JSON.stringify([m.friendId,m.id,m.threadId||'',text]));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')}
+function format(ab){let a=new Uint8Array(ab);if(a.length<200)throw Error('bad');let ascii=(p,n)=>String.fromCharCode(...a.slice(p,p+n));if(ascii(0,4)==='RIFF'&&ascii(8,4)==='WAVE')return ['wav','audio/wav'];if(ascii(0,4)==='OggS')return ['ogg','audio/ogg'];if(ascii(0,4)==='fLaC')return ['flac','audio/flac'];if(ascii(4,4)==='ftyp')return ['m4a','audio/mp4'];if(ascii(0,4)==='\x1aE\xdf\xa3')return ['webm','audio/webm'];if(ascii(0,3)==='ID3'||(a[0]===255&&(a[1]&224)===224&&(a[1]&6)!==0))return ['mp3','audio/mpeg'];if(a[0]===255&&(a[1]&246)===240)return ['aac','audio/aac'];throw Error('format')}
+function add(p,t,s){let e=document.createElement(t);if(s)e.textContent=s;p.append(e);return e}
+function btn(p,t,fn){let b=add(p,'button',t);b.type='button';b.onclick=e=>{e.preventDefault();e.stopPropagation();Promise.resolve().then(fn).catch(()=>tell('操作失败，请检查浏览器权限'))};return b}
+const style=add(document.head,'style');style.textContent=`.vk-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;margin:3px 0;font:12px/1.4 system-ui;color:inherit}.vk-status{opacity:.76}.vk-tools button,.vk-modal button,.vk-modal a{font:inherit;cursor:pointer;border:1px solid var(--glass-line,#95abb944);background:var(--soft,#789bab15);color:inherit;border-radius:20px;padding:6px 11px;min-height:34px;text-decoration:none;text-align:center;box-sizing:border-box}.vk-modal{width:min(88vw,350px);box-sizing:border-box;padding:20px;border:none;border-radius:23px;background:#f7fafc;color:#233f57;box-shadow:0 15px 60px #122b3f33;font:15px/1.55 system-ui}.vk-modal::backdrop{background:#091e3559}.vk-modal h3{margin:0 0 8px;font:600 18px system-ui}.vk-modal p{font-size:13px;margin:8px 0 14px}.vk-modal :is(a,button){display:block;width:100%;margin:7px 0;padding:10px;min-height:44px}.vk-modal a{background:#285c78;color:white}.vk-modal .vk-red{color:#a53b39}.vk-modal small{display:block;opacity:.8;overflow-wrap:anywhere}`;
+function panel(m,k,row,play,forget){closePanel();if(locked())return;let box=add(document.body,'dialog');menu=box;box.className='vk-modal';let url;const close=()=>{if(menu!==box)return;menu=null;closePanel=()=>{};box.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),60000)};closePanel=close;box.oncancel=close;box.onclick=e=>{e.stopPropagation();if(e.target===box)close()};
+ add(box,'h3','语音 · 留声');if(row){let stamp=new Date(Number(m.timestamp)||row.at).toISOString().slice(0,19).replace(/[-:]/g,'').replace('T','-');let name='IB-'+stamp+'Z-'+k.slice(0,8)+'.'+row.ext;
+ add(box,'small',row.ext.toUpperCase()+' · '+(row.blob.size/1024).toFixed(1)+' KB · '+(row.temp?'临时副本，请及时下载':'本机音频，不重新合成'));
+ btn(box,'从头重播',()=>{close();play(row,false)});btn(box,'单条循环 · 点语音条停止',()=>{close();play(row,true)});
+ url=URL.createObjectURL(row.blob);let a=add(box,'a','下载原音频 · '+row.ext.toUpperCase());a.href=url;a.download=name;a.onclick=e=>e.stopPropagation();
+ if(navigator.share&&typeof File!=='undefined'){let file=new File([row.blob],name,{type:row.blob.type});if(navigator.canShare?.({files:[file]}))btn(box,'分享 / 存到文件',async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')tell('分享不可用，请尝试下载')}})}
+ add(box,'p','保留首次音色和原始语速。要重新合成，请先下载，再删掉本条缓存。');btn(box,'删除本条本机缓存',async()=>{if(confirm('只删除缓存，不删除聊天或已下载的文件。下次云端合成可能收费。')){await forget();tell('已删除本条缓存')}}).className='vk-red'
+ }else add(box,'p','还没有录音。请先点原语音条。云端首次合成可能收费；系统朗读没有可下载文件。');
+ btn(box,'清空本插件全部缓存',async()=>{if(confirm('清空此站点所有联系人的留声缓存？不删除聊天和已下载文件。')){await remove();tell('已清空')}}).className='vk-red';btn(box,'关闭',close);try{box.showModal()}catch{box.open=true;box.style.position='fixed';box.style.zIndex='2147483647'}
+}
+function mount(ctx){const {m,el,wrap,text,dur,stop,current,assign,system,settings}=ctx;let mid=String(m.id),bar=add(wrap,'div');bar.className='vk-tools';el._vkBar=bar;
+ for(const name of ['pointerdown','touchstart','mousedown','click','contextmenu'])bar.addEventListener(name,e=>e.stopPropagation());let label=add(bar,'span','核对中');label.className='vk-status';label._mid=mid;
+ let keyPromise=hash(m,text).catch(()=>null);let k;let init=keyPromise.then(async key=>{k=key;label._key=k;if(!k){bar.hidden=true;bar.style.display='none';bar.remove();return}let v=await find();label.textContent=v?(v.temp?'临时':'已缓存'):'未缓存'});
+ async function find(){return live.get(k)||await read(k).catch(()=>null)}
+ function play(row,loop){stop();let a=new Audio(),url=URL.createObjectURL(row.blob),freed=false;
+ function release(){if(freed)return;freed=true;a.pause();a.removeAttribute('src');URL.revokeObjectURL(url);el.dataset.st='idle';if(current()?.a===a)assign(null)}
+ a.src=url;a.loop=loop;a.volume=row.vol;a.playbackRate=row.rate;assign({el,a,vkRelease:release});sessionStop=()=>{if(current()?.a===a)stop()};el.dataset.st='play';a.onloadedmetadata=()=>{if(isFinite(a.duration)&&a.duration>0)dur.textContent=Math.max(1,Math.round(a.duration/row.rate))+'″'};
+ a.onended=release;a.onerror=()=>{if(!freed){release();tell('浏览器无法播放该格式，仍可尝试下载')}};a.play().catch(()=>{if(!freed){release();tell('请再次点语音条播放，或检查音频格式')}});if(loop)tell('已开始循环，点语音条停止')}
+ btn(bar,'重播 / 下载',async()=>{await init;if(k)panel(m,k,await find(),play,()=>remove(null,k))});
+ async function click(){if(el.dataset.st==='load'){cancel();el.dataset.st='idle';return}if(current()?.el===el){stop();return}stop();let token=++ticket,e=epoch;el.dataset.st='load';
+ try{await init;if(!text)return tell('没有可朗读的内容');if(token!==ticket)return;
+ let row=k&&await find();if(token!==ticket)return;if(!row){let eff=await settings();if(token!==ticket)return;if(eff.tts==='off')return tell('该联系人当前仅字幕');if(!k||eff.tts!=='cloud'){el.dataset.st='idle';return await system(eff)}
+ if(!pending.has(k)){
+ if(!confirm('此条暂无缓存。用当前云端音色合成并在本机保存？可能消耗语音额度。缓存独立于 iB 备份，最多 128 MiB。'))return;
+ const job=(async()=>{let ab=await window.cloudFetchTTS(text,eff,null);let [ext,mime]=format(ab);let rec={mid,k,blob:new Blob([ab],{type:mime}),ext,at:Date.now(),vol:Math.max(.1,Math.min(1,Number(eff.vol)||1)),rate:/^(el|ali)$/.test(eff.provider)?Math.max(.5,Math.min(2,Number(eff.rate)||1)):1};if(e!==epoch)return null;
+ let ok=await put(rec,e).catch(()=>false);if(e!==epoch)return null;if(!ok){rec.temp=true;live.set(k,rec);while(live.size>3)live.delete(live.keys().next().value);tell('存储不可用或已满，仅临时保留最近三条，请下载')}
+ status(k,ok?'已缓存':'临时');return rec})();pending.set(k,job);job.finally(()=>pending.delete(k)).catch(()=>{})}
+ row=await pending.get(k)}if(row&&token===ticket&&el.isConnected&&!document.hidden&&!locked())play(row,false)
+ }catch{if(token===ticket)tell('合成失败或格式未知，未自动重试。请检查语音配置。')}finally{if(el.dataset.st==='load')el.dataset.st='idle'}}
+ el.addEventListener('click',click);return bar}
+function manage(box){const button=btn(box,'留声 · 本机缓存管理',async()=>{let n=0,sz=0;try{await run(s=>{let q=s.openCursor();q.onsuccess=()=>{const c=q.result;if(c){n++;sz+=c.value.blob.size;c.continue()}}})}catch{return tell('当前浏览器无法访问留声缓存')}
+ if(confirm('所有联系人共 '+n+' 条，'+(sz/1048576).toFixed(2)+' MiB / 128 MiB。此缓存不随 iB 备份迁移。清空全部留声缓存？点取消保留。')){await remove();tell('已清空留声缓存')}});button.className='btn wide';button.style.marginTop='10px'}
+return {mount,manage,clean,cancel,stopAll,version:'1.0.0'};
+})();
+
+
 var IBVB=(function(){
   var sty=false,cache={},cur=null;
   function ensureSty(){
@@ -37382,7 +37445,7 @@ var IBVB=(function(){
     return String(t||'').trim().slice(0,600);
   }
   function stop(){
-    if(!cur)return;
+    IBVoiceKeep.cancel();if(!cur)return;if(cur.vkRelease){cur.vkRelease();return}
     try{if(cur.a){cur.a.pause();cur.a.currentTime=0}}catch(e){}
     try{if(cur.u&&('speechSynthesis' in window))speechSynthesis.cancel()}catch(e){}
     try{if(cur.el)cur.el.dataset.st='idle'}catch(e){}
@@ -37451,20 +37514,11 @@ var IBVB=(function(){
     if(hasTx){tx=document.createElement('div');tx.className='ibvb-tx';tx.hidden=true;tx.textContent=vb.t}
     var durEl=el.querySelector('.vb-d'),lgEl=null;
     if(hasTx){el.querySelector('.vb-t').addEventListener('click',function(ev){ev.stopPropagation();if(tx){tx.hidden=!tx.hidden;ev.currentTarget.classList.toggle('on',!tx.hidden)}})}/* v211-p：展开态高亮 */
-    el.addEventListener('click',async function(){
-      if(el.dataset.st==='play'||el.dataset.st==='load'){stop();return}
-      stop();
-      try{
-        var eff=_callEffMerge(await loadCALL(true),(m&&m.friendId)||'');
-        var lg=hasTx?(eff.vbLang||''):'';
-        var text=hasTx?vb.t:plain(m);
-        if(!text){toast('这条消息没有可朗读的内容');return}
-        
-        if(eff.tts==='off'){toast('该 AI 当前是「仅字幕（不发声）」，到通话设置里换个声音');return}
-        await synthPlay(el,text,eff,lg,String((m&&m.id)||Math.random()),durEl);
-      }catch(err){el.dataset.st='idle';toast('播放失败：'+String((err&&err.message)||err).slice(0,60))}
-    });
     wrap.appendChild(el);if(tx)wrap.appendChild(tx);
+    const vkText=hasTx?vb.t:plain(m);
+    IBVoiceKeep.mount({m,el,wrap,text:vkText,dur:durEl,stop,current:()=>cur,assign:v=>{cur=v},
+      settings:async()=>_callEffMerge(await loadCALL(true),(m&&m.friendId)||''),
+      system:eff=>synthPlay(el,vkText,eff,hasTx?(eff.vbLang||''):'',String(m.id||Math.random()),durEl)});
     return wrap;
   }
   function say(text,eff,lg){/* 设置页「试听语音条效果」复用 */
@@ -37886,7 +37940,7 @@ function _ibcsDetVb(fid){
   box.innerHTML='<div class="tog"><div class="tog-m"><div class="tog-t">启用语音条</div><div class="tog-s">开启后 TA 可在消息末尾附一条可点播的语音条。切换后 TA 的下一条消息重建一次提示缓存。</div></div><div class="sw2" id="ibcs-d-vbon"></div></div>'
    +'<div class="f-group" style="margin:12px 0 0"><label>语音条语言</label><div class="sel"><select id="ibcs-d-vblang"><option value="">原声（播放消息本身）</option><option value="en">English（气泡中文，语音条英语）</option><option value="ja">日本語（气泡中文，语音条日语）</option><option value="ko">한국어（气泡中文，语音条韩语）</option></select></div></div>'
    +'<button class="btn wide" type="button" id="ibcs-d-vbtest" style="margin:10px 0 12px">试听语音条</button>';
-  const sw=box.querySelector('#ibcs-d-vbon');sw2(sw,!!p.vbOn);
+  IBVoiceKeep.manage(box);const sw=box.querySelector('#ibcs-d-vbon');sw2(sw,!!p.vbOn);
   sw.addEventListener('click',async function(){
     await loadCALL();const pp=_ibcsP(fid);pp.vbOn=pp.vbOn?0:1;sw2(sw,!!pp.vbOn);await saveCALL();
     toast(pp.vbOn?'语音条已开启（TA 的下一条消息重建一次缓存）':'语音条已关闭（TA 的下一条消息重建一次缓存）');

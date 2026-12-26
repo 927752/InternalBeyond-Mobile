@@ -14217,7 +14217,8 @@ function _xRelayM(u){var p='';try{p=String((_mp&&_mp.mcp&&_mp.mcp.proxy)||'').tr
 function _xJsonM(h){var v='';Object.keys(h||{}).forEach(function(k){if(String(k).toLowerCase()==='content-type')v=String(h[k])});return /json/i.test(v)}
 function _xTextHM(h){var o={};Object.keys(h||{}).forEach(function(k){if(String(k).toLowerCase()!=='content-type')o[k]=h[k]});o['Content-Type']='text/plain;charset=UTF-8';return o}
 function _xNote1M(host,t){if(_xNoteM[host])return;_xNoteM[host]=1;try{toast(t)}catch(e){}}
-function _netErrM(url,err,extra){var zp=_xNameM(_xHostM(url))==='智谱';
+function _netErrM2(url,err){var u=String(url||''),m=String((err&&err.message)||err||'');var host='';try{host=new URL(u).hostname}catch(e){}var tip='';if(!/^https?:\/\//i.test(u))tip='接口地址不是 http(s) 开头，请检查填写。';else if(location.protocol==='https:'&&/^http:/i.test(u))tip='接口是 http，当前页面是 https，会被浏览器按混合内容拦截。';return new Error('没拿到服务商的回复（'+m.slice(0,80)+'）。请求地址：'+u+(host?'（主机 '+host+'）':'')+'。'+tip+'浏览器只报 Failed to fetch，无法准确区分跨域 / DNS / 断网 / 证书。可在控制台自测同一地址：报 CORS 或「已拦截」= 站点未放行跨域（需它加 Access-Control-Allow-Origin 与 Access-Control-Allow-Headers: Authorization, Content-Type，并响应 OPTIONS 预检）；报 DNS 或证书错误 = 地址或网络问题。')}
+    function _netErrM(url,err,extra){var zp=_xNameM(_xHostM(url))==='智谱';
   return new Error((zp?'智谱不放行网页直接发消息（跨域被拦，多半在浏览器里就停了、智谱那边没有记录；拉模型列表不受影响，换旧版本也一样）':'浏览器没拿到服务商的回复（这个地址不放行网页直接发送、跨域被拦，或网络断了）')+(extra||'')+'。在扩展服务 → MCP 卡填「跨域中转」后会自动改走中转。〔'+((err&&err.message)||'Failed to fetch')+'〕请求地址：'+_xUrlM(url))}
 function _xViaM(rt,url,headers,body,signal){
   if(rt==='text')return fetch(url,{method:'POST',headers:_xTextHM(headers),body:body,signal:signal});
@@ -14225,7 +14226,7 @@ function _xViaM(rt,url,headers,body,signal){
   return null}
 async function _apiPostM(url,headers,body,signal){
   var host=_xHostM(url),rt=_xRouteM[host];
-  if(_xNameM(host)!=='智谱')return fetch(url,{method:'POST',headers:headers,body:body,signal:signal});
+  if(_xNameM(host)!=='智谱'){try{return await fetch(url,{method:'POST',headers:headers,body:body,signal:signal})}catch(e0){if(signal&&signal.aborted)throw e0;throw _netErrM2(url,e0)}}
   if(rt){try{var r0=await _xViaM(rt,url,headers,body,signal);if(r0)return r0}catch(e){if((signal&&signal.aborted)||!(e instanceof TypeError))throw e}delete _xRouteM[host]}
   try{return await fetch(url,{method:'POST',headers:headers,body:body,signal:signal})}
   catch(e0){if((signal&&signal.aborted)||!(e0 instanceof TypeError))throw e0;return _xAltM(url,headers,body,signal,e0,host)}}

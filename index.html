@@ -12779,7 +12779,7 @@ document.getElementById('chat-doc-file').addEventListener('change',async e=>{
     if(_pendFiles.length>=8){toast('一次最多 8 个文件');break}
     let text='';
     try{
-      const _ext=(f.name.split('.').pop()||'').toLowerCase();
+      let _ext=(f.name.split('.').pop()||'').toLowerCase().replace(/\(\d+\)$/,'');if(f.type==='application/pdf'||/\.pdf(\(\d+\))?$/i.test(f.name))_ext='pdf';if(/\.docx(\(\d+\))?$/i.test(f.name))_ext='docx';
       const _load=u=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
       if(_ext==='pdf'){
         if(!window.pdfjsLib)await _load('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
@@ -12793,7 +12793,7 @@ document.getElementById('chat-doc-file').addEventListener('change',async e=>{
         text=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
       }else text=await f.text();
       if((_ext==='pdf'||_ext==='docx')&&!confirm(f.name+' 解析出 '+text.length+' 字，约 '+Math.round(text.length*1.5)+' token，会随消息发给对方并留在上下文。继续？'))continue;
-    }catch(err){toast(f.name+'：读取失败');continue}
+    }catch(err){toast(f.name+'：读取失败 '+(err&&err.message?err.message:''));continue}
     if(text.length>1500000)text=text.slice(0,1500000);
     
     let _bad=0;const _hd=text.slice(0,4096);

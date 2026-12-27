@@ -21503,7 +21503,7 @@ function _vmToggle(el,v){
   if(!v||!v.dataUrl)return;
   if(_vmCur===el&&_vmAudio){try{_vmAudio.pause()}catch(e){}_vmAudio=null;_vmCur=null;el.classList.remove('playing');return}
   if(_vmAudio){try{_vmAudio.pause()}catch(e){}if(_vmCur)_vmCur.classList.remove('playing')}
-  _vmAudio=new Audio(v.dataUrl);_vmCur=el;el.classList.add('playing');
+  _vmAudio=new Audio(v.dataUrl);_vmCur=el;el.classList.add('playing');try{const ac=new (window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaElementSource(_vmAudio);const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=80;const warm=ac.createBiquadFilter();warm.type='lowshelf';warm.frequency.value=200;warm.gain.value=2;const clar=ac.createBiquadFilter();clar.type='peaking';clar.frequency.value=3000;clar.Q.value=1;clar.gain.value=2.5;const air=ac.createBiquadFilter();air.type='highshelf';air.frequency.value=9000;air.gain.value=2;const comp=ac.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=3.5;comp.attack.value=.01;comp.release.value=.25;const g=ac.createGain();g.gain.value=1.25;src.connect(hp);hp.connect(warm);warm.connect(clar);clar.connect(air);air.connect(comp);comp.connect(g);g.connect(ac.destination);ac.resume()}catch(e){}
   _vmAudio.onended=_vmAudio.onerror=()=>{el.classList.remove('playing');_vmAudio=null;_vmCur=null};
   _vmAudio.play().catch(()=>{el.classList.remove('playing');_vmAudio=null;_vmCur=null;toast('播放失败')});
 }

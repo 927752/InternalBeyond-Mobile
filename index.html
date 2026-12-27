@@ -7430,7 +7430,7 @@ self.addEventListener(&#x27;fetch&#x27;,function(e){
 <input type="file" id="mem-import-file" accept=".json,application/json" hidden>
 <input type="file" id="img-file" accept="image/*" hidden>
 <input type="file" id="chat-img-file" accept="image/*,video/*" multiple hidden>
-<input type="file" id="chat-doc-file" accept=".txt,.text,.md,.markdown,.mdx,.rst,.adoc,.org,.tex,.bib,.js,.mjs,.cjs,.tsx,.jsx,.vue,.svelte,.astro,.json,.jsonc,.json5,.ndjson,.csv,.tsv,.psv,.xml,.xsd,.xsl,.html,.htm,.xhtml,.css,.scss,.sass,.less,.styl,.py,.pyi,.ipynb,.java,.kt,.kts,.scala,.groovy,.c,.h,.cpp,.hpp,.cc,.hh,.cxx,.m,.mm,.cs,.go,.rs,.rb,.erb,.php,.swift,.dart,.lua,.pl,.pm,.r,.jl,.hs,.ml,.ex,.exs,.erl,.clj,.f90,.f95,.for,.pas,.vb,.asm,.s,.v,.sv,.vhd,.sql,.psql,.graphql,.gql,.proto,.sh,.bash,.zsh,.fish,.bat,.cmd,.ps1,.psm1,.awk,.sed,.yaml,.yml,.log,.ini,.cfg,.conf,.config,.toml,.env,.properties,.plist,.reg,.gitignore,.gitattributes,.editorconfig,.dockerfile,.dockerignore,.makefile,.mk,.cmake,.gradle,.podspec,.lock,.srt,.vtt,.ass,.ssa,.lrc,.sub,.geojson,.kml,.gpx,.dot,.mermaid,.mmd,.puml,.diff,.patch,.eml,.vcf,.ics" multiple hidden><!-- v49g-m：类型表对齐电脑端 v46 文本类全集；富格式（PDF/Word/EPUB 等）依赖电脑端解析库，手机端不收 -->
+<input type="file" id="chat-doc-file" accept=".pdf,.docx,.txt,.text,.md,.markdown,.mdx,.rst,.adoc,.org,.tex,.bib,.js,.mjs,.cjs,.tsx,.jsx,.vue,.svelte,.astro,.json,.jsonc,.json5,.ndjson,.csv,.tsv,.psv,.xml,.xsd,.xsl,.html,.htm,.xhtml,.css,.scss,.sass,.less,.styl,.py,.pyi,.ipynb,.java,.kt,.kts,.scala,.groovy,.c,.h,.cpp,.hpp,.cc,.hh,.cxx,.m,.mm,.cs,.go,.rs,.rb,.erb,.php,.swift,.dart,.lua,.pl,.pm,.r,.jl,.hs,.ml,.ex,.exs,.erl,.clj,.f90,.f95,.for,.pas,.vb,.asm,.s,.v,.sv,.vhd,.sql,.psql,.graphql,.gql,.proto,.sh,.bash,.zsh,.fish,.bat,.cmd,.ps1,.psm1,.awk,.sed,.yaml,.yml,.log,.ini,.cfg,.conf,.config,.toml,.env,.properties,.plist,.reg,.gitignore,.gitattributes,.editorconfig,.dockerfile,.dockerignore,.makefile,.mk,.cmake,.gradle,.podspec,.lock,.srt,.vtt,.ass,.ssa,.lrc,.sub,.geojson,.kml,.gpx,.dot,.mermaid,.mmd,.puml,.diff,.patch,.eml,.vcf,.ics" multiple hidden><!-- v49g-m：类型表对齐电脑端 v46 文本类全集；富格式（PDF/Word/EPUB 等）依赖电脑端解析库，手机端不收 -->
 <div class="mio-ov" id="mio-ov" hidden><!-- v81-m r11：数据导入/导出工作台（照电脑端 io-ov 逻辑，任务 17） -->
   <div class="mio-box">
     <div class="mio-hd"><span class="mio-ti" id="mio-ti">Import</span><span class="mio-sub" id="mio-sub">导入备份文件</span><button class="mio-x" id="mio-x">✕</button></div>
@@ -12778,7 +12778,22 @@ document.getElementById('chat-doc-file').addEventListener('change',async e=>{
   for(const f of files){
     if(_pendFiles.length>=8){toast('一次最多 8 个文件');break}
     let text='';
-    try{text=await f.text()}catch(err){toast(f.name+'：读取失败');continue}
+    try{
+      const _ext=(f.name.split('.').pop()||'').toLowerCase();
+      const _load=u=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=u;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+      if(_ext==='pdf'){
+        if(!window.pdfjsLib)await _load('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+        pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const pages=[];
+        for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();pages.push(tc.items.map(it=>it.str+(it.hasEOL?'\n':' ')).join(''))}
+        text=pages.join('\n\n');
+        if(!text.trim()){toast(f.name+'：抽不出文字，可能是扫描版 PDF');continue}
+      }else if(_ext==='docx'){
+        if(!window.mammoth)await _load('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js');
+        text=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
+      }else text=await f.text();
+      if((_ext==='pdf'||_ext==='docx')&&!confirm(f.name+' 解析出 '+text.length+' 字，约 '+Math.round(text.length*1.5)+' token，会随消息发给对方并留在上下文。继续？'))continue;
+    }catch(err){toast(f.name+'：读取失败');continue}
     if(text.length>1500000)text=text.slice(0,1500000);
     
     let _bad=0;const _hd=text.slice(0,4096);

@@ -7430,7 +7430,7 @@ self.addEventListener(&#x27;fetch&#x27;,function(e){
 <input type="file" id="mem-import-file" accept=".json,application/json" hidden>
 <input type="file" id="img-file" accept="image/*" hidden>
 <input type="file" id="chat-img-file" accept="image/*,video/*" multiple hidden>
-<input type="file" id="chat-doc-file" accept=".pdf,.docx,.txt,.text,.md,.markdown,.mdx,.rst,.adoc,.org,.tex,.bib,.js,.mjs,.cjs,.tsx,.jsx,.vue,.svelte,.astro,.json,.jsonc,.json5,.ndjson,.csv,.tsv,.psv,.xml,.xsd,.xsl,.html,.htm,.xhtml,.css,.scss,.sass,.less,.styl,.py,.pyi,.ipynb,.java,.kt,.kts,.scala,.groovy,.c,.h,.cpp,.hpp,.cc,.hh,.cxx,.m,.mm,.cs,.go,.rs,.rb,.erb,.php,.swift,.dart,.lua,.pl,.pm,.r,.jl,.hs,.ml,.ex,.exs,.erl,.clj,.f90,.f95,.for,.pas,.vb,.asm,.s,.v,.sv,.vhd,.sql,.psql,.graphql,.gql,.proto,.sh,.bash,.zsh,.fish,.bat,.cmd,.ps1,.psm1,.awk,.sed,.yaml,.yml,.log,.ini,.cfg,.conf,.config,.toml,.env,.properties,.plist,.reg,.gitignore,.gitattributes,.editorconfig,.dockerfile,.dockerignore,.makefile,.mk,.cmake,.gradle,.podspec,.lock,.srt,.vtt,.ass,.ssa,.lrc,.sub,.geojson,.kml,.gpx,.dot,.mermaid,.mmd,.puml,.diff,.patch,.eml,.vcf,.ics" multiple hidden><!-- v49g-m：类型表对齐电脑端 v46 文本类全集；富格式（PDF/Word/EPUB 等）依赖电脑端解析库，手机端不收 -->
+<input type="file" id="chat-doc-file" accept=".pdf,.docx,.doc,.txt,.text,.md,.markdown,.mdx,.rst,.adoc,.org,.tex,.bib,.js,.mjs,.cjs,.tsx,.jsx,.vue,.svelte,.astro,.json,.jsonc,.json5,.ndjson,.csv,.tsv,.psv,.xml,.xsd,.xsl,.html,.htm,.xhtml,.css,.scss,.sass,.less,.styl,.py,.pyi,.ipynb,.java,.kt,.kts,.scala,.groovy,.c,.h,.cpp,.hpp,.cc,.hh,.cxx,.m,.mm,.cs,.go,.rs,.rb,.erb,.php,.swift,.dart,.lua,.pl,.pm,.r,.jl,.hs,.ml,.ex,.exs,.erl,.clj,.f90,.f95,.for,.pas,.vb,.asm,.s,.v,.sv,.vhd,.sql,.psql,.graphql,.gql,.proto,.sh,.bash,.zsh,.fish,.bat,.cmd,.ps1,.psm1,.awk,.sed,.yaml,.yml,.log,.ini,.cfg,.conf,.config,.toml,.env,.properties,.plist,.reg,.gitignore,.gitattributes,.editorconfig,.dockerfile,.dockerignore,.makefile,.mk,.cmake,.gradle,.podspec,.lock,.srt,.vtt,.ass,.ssa,.lrc,.sub,.geojson,.kml,.gpx,.dot,.mermaid,.mmd,.puml,.diff,.patch,.eml,.vcf,.ics" multiple hidden><!-- v49g-m：类型表对齐电脑端 v46 文本类全集；富格式（PDF/Word/EPUB 等）依赖电脑端解析库，手机端不收 -->
 <div class="mio-ov" id="mio-ov" hidden><!-- v81-m r11：数据导入/导出工作台（照电脑端 io-ov 逻辑，任务 17） -->
   <div class="mio-box">
     <div class="mio-hd"><span class="mio-ti" id="mio-ti">Import</span><span class="mio-sub" id="mio-sub">导入备份文件</span><button class="mio-x" id="mio-x">✕</button></div>
@@ -12772,6 +12772,44 @@ document.getElementById('cv-plus').addEventListener('click',()=>{
   try{if(window.IBSecretos&&IBSecretos.ok((typeof _activeCfg!=='undefined')?_activeCfg:null))_it.push({label:'Secretos：秘密传讯',fn:()=>{IBSecretos.toggle()}})}catch(e){}
   actionSheet(_it);
 });
+// Native .docx text extraction: docx is a zip; read word/document.xml only.
+// No CDN (jsDelivr mammoth load was the suspected failure point).
+async function ibDocxText(buf){
+  const u=new Uint8Array(buf), dv=new DataView(buf);
+  // find End Of Central Directory
+  let eocd=-1;
+  for(let i=u.length-22;i>=Math.max(0,u.length-66000);i--){ if(dv.getUint32(i,true)===0x06054b50){eocd=i;break} }
+  if(eocd<0) throw new Error('不是有效的 docx（找不到 zip 目录）');
+  const count=dv.getUint16(eocd+10,true); let off=dv.getUint32(eocd+16,true);
+  let entry=null;
+  for(let n=0;n<count;n++){
+    if(dv.getUint32(off,true)!==0x02014b50) break;
+    const method=dv.getUint16(off+10,true), csize=dv.getUint32(off+20,true);
+    const nlen=dv.getUint16(off+28,true), elen=dv.getUint16(off+30,true), clen=dv.getUint16(off+32,true);
+    const lho=dv.getUint32(off+42,true);
+    const name=new TextDecoder().decode(u.subarray(off+46,off+46+nlen));
+    if(name==='word/document.xml'){entry={method,csize,lho};break}
+    off+=46+nlen+elen+clen;
+  }
+  if(!entry) throw new Error('docx 里没有 word/document.xml');
+  const lnlen=dv.getUint16(entry.lho+26,true), lelen=dv.getUint16(entry.lho+28,true);
+  const start=entry.lho+30+lnlen+lelen;
+  const comp=u.subarray(start,start+entry.csize);
+  let xmlBytes;
+  if(entry.method===0) xmlBytes=comp;
+  else if(entry.method===8){
+    const ds=new DecompressionStream('deflate-raw');
+    xmlBytes=new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer());
+  } else throw new Error('docx 压缩方式不支持：'+entry.method);
+  const xml=new TextDecoder('utf-8').decode(xmlBytes);
+  return xml
+    .replace(/<w:tab[^>]*\/>/g,'\t')
+    .replace(/<w:br[^>]*\/>/g,'\n')
+    .replace(/<\/w:p>/g,'\n')
+    .replace(/<[^>]+>/g,'')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&')
+    .replace(/\n{3,}/g,'\n\n').trim();
+}
 document.getElementById('chat-doc-file').addEventListener('change',async e=>{
   const files=Array.from(e.target.files||[]).slice(0,8);
   e.target.value='';
@@ -12788,11 +12826,12 @@ document.getElementById('chat-doc-file').addEventListener('change',async e=>{
         for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();pages.push(tc.items.map(it=>it.str+(it.hasEOL?'\n':' ')).join(''))}
         text=pages.join('\n\n');
         if(!text.trim()){toast(f.name+'：抽不出文字，可能是扫描版 PDF');continue}
-      }else if(_ext==='docx'){
-        if(!window.mammoth)await _load('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js');
-        text=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
+      }else if(_ext==='docx'||_ext==='doc'){
+        const _buf=await f.arrayBuffer();const _u=new Uint8Array(_buf);
+        if(_u[0]===0x50&&_u[1]===0x4B)text=await ibDocxText(_buf);
+        else{toast(f.name+'：这是老式 .doc 二进制格式，读不了，请另存为 .docx 或发给缪转 txt');continue}
       }else text=await f.text();
-      if((_ext==='pdf'||_ext==='docx')&&!confirm(f.name+' 解析出 '+text.length+' 字，约 '+Math.round(text.length*1.5)+' token，会随消息发给对方并留在上下文。继续？'))continue;
+      if((_ext==='pdf'||_ext==='docx'||_ext==='doc')&&!confirm(f.name+' 解析出 '+text.length+' 字，约 '+Math.round(text.length*1.5)+' token，会随消息发给对方并留在上下文。继续？'))continue;
     }catch(err){toast(f.name+'：读取失败 '+(err&&err.message?err.message:''));continue}
     if(text.length>1500000)text=text.slice(0,1500000);
     
